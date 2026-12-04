@@ -2554,7 +2554,8 @@
           });
           $('#set-ds-key').value = '';
           await loadSettings();
-          $('#set-ds-status').textContent = '已保存 ✓';
+          $('#set-ds-status').textContent = '已保存 ✓，马上自动关闭…';
+          setTimeout(() => { $('#settings-overlay').style.display = 'none'; }, 700);
         } catch (err) {
           $('#set-ds-status').textContent = '保存失败：' + err.message;
         }
