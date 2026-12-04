@@ -7,12 +7,12 @@
 [Setup]
 AppId={{8F3A2C1E-6B4D-4E9A-B7C2-5D1F0A9E8C34}
 AppName=DJ AI 产品
-AppVersion=1.0
+AppVersion=1.1
 AppPublisher=Azinc Kami
 DefaultDirName={autopf}\DJ-AI
 DefaultGroupName=DJ AI 产品
 OutputDir=Output
-OutputBaseFilename=DJ-AI-Setup-1.0
+OutputBaseFilename=DJ-AI-Setup-1.1
 SetupIconFile=DJ-AI.ico
 Compression=lzma2
 SolidCompression=yes

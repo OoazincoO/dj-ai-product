@@ -1092,6 +1092,111 @@
       pointer-events: none;
     }
 
+    /* ===== AI 层（v1.1） ===== */
+    .ai-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 14px 0;
+      flex-wrap: wrap;
+    }
+
+    .ai-hint {
+      color: var(--text-muted);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .ai-panel {
+      margin: 6px 0 18px;
+      border-left: 3px solid var(--neon-magenta);
+    }
+
+    .ai-panel-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    .ai-model {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 400;
+      margin-left: 8px;
+    }
+
+    .ai-text {
+      white-space: pre-wrap;
+      line-height: 1.8;
+      color: var(--text-main);
+      font-size: 14.5px;
+    }
+
+    .ai-cmd {
+      margin-bottom: 16px;
+    }
+
+    .ai-cmd-label {
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .ai-cmd-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .ai-cmd-row .input-grow {
+      flex: 1;
+    }
+
+    .ai-cmd .ai-hint {
+      margin-top: 8px;
+    }
+
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 6, 10, 0.72);
+      padding: 18px;
+    }
+
+    .settings-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .settings-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .settings-head h3 {
+      margin: 0;
+    }
+
+    .settings-label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 14px 0 6px;
+    }
+
+    .settings-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
     .check-section {
       margin-bottom: 22px;
       scroll-margin-top: 76px;
@@ -1181,6 +1286,7 @@
         <button class="nav-btn" data-view="arrange">编排</button>
         <button class="nav-btn" data-view="playlists">歌单</button>
         <button class="nav-btn" data-view="check">体检</button>
+        <button class="nav-btn" id="btn-open-settings" type="button">设置</button>
       </nav>
     </div>
   </header>
@@ -1218,6 +1324,29 @@
         <div class="add-result" id="add-result"></div>
       </div>
       <div class="drop-overlay" id="drop-overlay"><div class="drop-box">松手，把歌曲放进曲库</div></div>
+
+      <!-- 设置弹窗（v1.1）：DeepSeek Key 由用户自己填，只存本机 -->
+      <div class="settings-overlay" id="settings-overlay" style="display:none;">
+        <div class="card settings-card">
+          <div class="settings-head">
+            <h3>设置</h3>
+            <button class="btn btn-sm" id="btn-close-settings" type="button">关闭</button>
+          </div>
+          <label class="settings-label" for="set-ds-key">DeepSeek API Key</label>
+          <input type="password" id="set-ds-key" class="input" placeholder="sk-..." autocomplete="off" style="width:100%;" />
+          <div class="ai-hint" id="set-ds-status" style="margin-top:6px;">未设置</div>
+          <label class="settings-label" for="set-ds-model">模型</label>
+          <select id="set-ds-model" class="select" style="width:100%;">
+            <option value="deepseek-chat">deepseek-chat（快，日常解读够用）</option>
+            <option value="deepseek-reasoner">deepseek-reasoner（慢一些，推理更深）</option>
+          </select>
+          <p class="ai-hint" style="margin-top:12px;">Key 只保存在这台电脑的数据目录里，只会发给 DeepSeek 官方接口。AI 只做推荐解读、编排解说和一句话解析；核心推荐与编排不依赖它，没填 Key 也能正常用。</p>
+          <div class="settings-actions">
+            <button class="btn" id="btn-clear-key" type="button">清除 Key</button>
+            <button class="btn btn-primary" id="btn-save-settings" type="button">保存</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Stats 概览卡片 -->
       <div class="stats-grid" id="stats-grid">
@@ -1293,6 +1422,15 @@
       <div id="recommend-result">
         <div class="empty-state card">请输入歌名关键词，或从「曲库」点击任意歌曲进入推荐。</div>
       </div>
+
+      <div class="ai-actions">
+        <button class="btn" id="btn-ai-recommend" type="button">AI 解读这组推荐</button>
+        <span class="ai-hint">先跑一次推荐，再让 AI 用人话讲清为什么这样接（需在「设置」里填 DeepSeek API Key）</span>
+      </div>
+      <div class="card ai-panel" id="ai-rec-panel" style="display:none;">
+        <div class="ai-panel-title">AI 解读<span class="ai-model" id="ai-rec-model"></span></div>
+        <div class="ai-text" id="ai-rec-text"></div>
+      </div>
     </section>
 
     <!-- ==================== 3. 编排视图 ==================== -->
@@ -1302,6 +1440,15 @@
       </div>
 
       <div id="arrange-error"></div>
+
+      <div class="card ai-cmd">
+        <div class="ai-cmd-label">一句话编排（AI 解析）</div>
+        <div class="ai-cmd-row">
+          <input type="text" id="ai-cmd-input" class="input input-grow" placeholder="例：用 Cold Heart 开头，排 40 分钟越来越炸的单" />
+          <button class="btn btn-primary" id="btn-ai-cmd" type="button">解析并填入</button>
+        </div>
+        <div class="ai-hint">AI 只负责把人话翻成下面的参数，填好后检查一眼，再点「开始编排」（需在「设置」里填 DeepSeek API Key）。</div>
+      </div>
 
       <form class="card arrange-form" id="arrange-form">
         <div class="field field-start">
@@ -1336,6 +1483,14 @@
 
       <div id="arrange-result">
         <div class="empty-state card">填写起点歌名与目标时长，生成连续混音歌单链。</div>
+      </div>
+
+      <div class="ai-actions">
+        <button class="btn" id="btn-ai-arrange" type="button" style="display:none;">AI 解说这份编排</button>
+      </div>
+      <div class="card ai-panel" id="ai-arr-panel" style="display:none;">
+        <div class="ai-panel-title">AI 解说</div>
+        <div class="ai-text" id="ai-arr-text"></div>
       </div>
     </section>
 
@@ -1805,6 +1960,7 @@
         try {
           const data = await apiFetch(`/api/recommend?song=${encodeURIComponent(keyword)}&top=${encodeURIComponent(top)}`);
           renderRecommendResult(data);
+          lastRecommend = { song: keyword, top: Number(top) || 5 };
         } catch (err) {
           showError('recommend-error', err.message);
           $('#recommend-result').innerHTML = `<div class="empty-state card">无法获取推荐结果，请调整关键词后重试。</div>`;
@@ -1950,6 +2106,8 @@
             body: JSON.stringify(payload)
           });
           renderArrangeResult(data);
+          lastArrange = { start, minutes, template };
+          $('#btn-ai-arrange').style.display = '';
           // 若保存了新歌单，标记歌单列表需要刷新
           if (data && data.saved_playlist_id) {
             loadedViews.playlists = false;
@@ -2357,6 +2515,125 @@
       }
 
       $('#btn-refresh-check').addEventListener('click', () => loadLibraryCheck());
+
+      // ================= 6. AI 层（v1.1）：设置 / 解读 / 一句话解析 =================
+      let lastRecommend = null;
+      let lastArrange = null;
+
+      async function loadSettings() {
+        try {
+          const s = await apiFetch('/api/settings');
+          $('#set-ds-status').textContent = s.deepseek_has_key
+            ? `已设置（${s.deepseek_key_hint}），留空保存则保持不变`
+            : '未设置';
+          $('#set-ds-model').value = s.deepseek_model || 'deepseek-chat';
+          return s;
+        } catch { return null; }
+      }
+
+      $('#btn-open-settings').addEventListener('click', async () => {
+        $('#settings-overlay').style.display = 'flex';
+        await loadSettings();
+      });
+      $('#btn-close-settings').addEventListener('click', () => {
+        $('#settings-overlay').style.display = 'none';
+      });
+      $('#settings-overlay').addEventListener('click', (e) => {
+        if (e.target.id === 'settings-overlay') $('#settings-overlay').style.display = 'none';
+      });
+
+      $('#btn-save-settings').addEventListener('click', async () => {
+        const key = $('#set-ds-key').value.trim();
+        const payload = { deepseek_model: $('#set-ds-model').value };
+        if (key) payload.deepseek_api_key = key;
+        try {
+          await apiFetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          $('#set-ds-key').value = '';
+          await loadSettings();
+          $('#set-ds-status').textContent = '已保存 ✓';
+        } catch (err) {
+          $('#set-ds-status').textContent = '保存失败：' + err.message;
+        }
+      });
+
+      $('#btn-clear-key').addEventListener('click', async () => {
+        try {
+          await apiFetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ deepseek_api_key: '' })
+          });
+          $('#set-ds-key').value = '';
+          await loadSettings();
+        } catch (err) {
+          $('#set-ds-status').textContent = '清除失败：' + err.message;
+        }
+      });
+
+      async function runAiPanel(panelId, textId, btn, url, payload, modelId) {
+        const panel = $(panelId);
+        const textEl = $(textId);
+        panel.style.display = '';
+        textEl.textContent = 'AI 正在思考…';
+        btn.disabled = true;
+        try {
+          const data = await apiFetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          textEl.textContent = data.text || '（AI 没有返回内容）';
+          if (modelId && data.model) $(modelId).textContent = '· ' + data.model;
+        } catch (err) {
+          textEl.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $('#btn-ai-recommend').addEventListener('click', (e) => {
+        if (!lastRecommend) {
+          const panel = $('#ai-rec-panel');
+          panel.style.display = '';
+          $('#ai-rec-text').textContent = '先在上面跑一次推荐，再来点 AI 解读。';
+          return;
+        }
+        runAiPanel('#ai-rec-panel', '#ai-rec-text', e.currentTarget,
+          '/api/ai/explain-recommend', lastRecommend, '#ai-rec-model');
+      });
+
+      $('#btn-ai-arrange').addEventListener('click', (e) => {
+        if (!lastArrange) return;
+        runAiPanel('#ai-arr-panel', '#ai-arr-text', e.currentTarget,
+          '/api/ai/explain-arrange', lastArrange, null);
+      });
+
+      $('#btn-ai-cmd').addEventListener('click', async (e) => {
+        const text = $('#ai-cmd-input').value.trim();
+        if (!text) return;
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        showError('arrange-error', '');
+        try {
+          const p = await apiFetch('/api/ai/parse-command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          if (p.start) $('#arrange-start').value = p.start;
+          if (p.minutes) $('#arrange-minutes').value = p.minutes;
+          if (p.template) $('#arrange-template').value = p.template;
+          if (!p.start) showError('arrange-error', 'AI 没听出起点歌，已填好时长和模板，起点请你手动填一首。');
+        } catch (err) {
+          showError('arrange-error', err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
 
       // ================= 初始化 =================
       loadLibraryView();
