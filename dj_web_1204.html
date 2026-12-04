@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DJ AI 混音工作台</title>
+  <script>
+    // 桌面壳（pywebview）里打开时切换为桌面版布局：壳加载的地址带 ?desktop=1，
+    // 或页面运行在 pywebview 环境中（window.pywebview 存在）。浏览器里不受影响。
+    if (new URLSearchParams(location.search).has('desktop') || window.pywebview) {
+      document.documentElement.classList.add('desktop');
+    }
+  </script>
   <style>
     /* ================= 全局变量与深色电音主题 ================= */
     :root {
@@ -140,6 +147,75 @@
       color: var(--bg-base);
       background: var(--neon-cyan);
       box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+
+    /* ================= 桌面版布局（软件窗口内生效，html.desktop） ================= */
+    html.desktop body {
+      background-image: none;
+    }
+
+    html.desktop .topbar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 204px;
+      border-bottom: none;
+      border-right: 1px solid var(--border-subtle);
+      background: #0a0d15;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    html.desktop .topbar-inner {
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 22px;
+      min-height: 100%;
+      margin: 0;
+      padding: 18px 12px;
+    }
+
+    html.desktop .brand {
+      padding: 2px 8px;
+      font-size: 15px;
+    }
+
+    html.desktop .brand-dot {
+      box-shadow: none;
+    }
+
+    html.desktop .nav-tabs {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      overflow: visible;
+      padding: 0;
+    }
+
+    html.desktop .nav-btn {
+      text-align: left;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+    }
+
+    html.desktop .nav-btn.active {
+      box-shadow: none;
+    }
+
+    html.desktop .container {
+      margin: 0 0 0 204px;
+      max-width: none;
+      padding: 18px 22px 40px;
+    }
+
+    html.desktop th,
+    html.desktop td {
+      padding-top: 7px;
+      padding-bottom: 7px;
     }
 
     /* ================= 主容器与视图切换 ================= */
@@ -899,8 +975,35 @@
       color: var(--neon-amber);
     }
 
+    .check-card.clickable {
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .check-card.clickable:hover {
+      transform: translateY(-1px);
+      border-color: var(--border-strong);
+    }
+
+    .check-jump-hint {
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
     .check-section {
       margin-bottom: 22px;
+      scroll-margin-top: 76px;
+      border-radius: 8px;
+    }
+
+    .check-section.flash {
+      animation: checkFlash 1.25s ease;
+    }
+
+    @keyframes checkFlash {
+      0%, 55% { outline: 2px solid var(--neon-cyan); outline-offset: 5px; }
+      100% { outline: 2px solid transparent; outline-offset: 5px; }
     }
 
     .sub-title {
@@ -1844,13 +1947,13 @@
         const s = (data && data.summary) || {};
 
         const summaryItems = [
-          { key: 'estimate_key_count', label: '估算调性数' },
-          { key: 'estimate_bpm_count', label: '估算 BPM 数' },
-          { key: 'bpm_suspect_count', label: 'BPM 嫌疑数' },
+          { key: 'estimate_key_count', label: '估算调性数', target: 'check-sec-estimate' },
+          { key: 'estimate_bpm_count', label: '估算 BPM 数', target: 'check-sec-suspects' },
+          { key: 'bpm_suspect_count', label: 'BPM 嫌疑数', target: 'check-sec-suspects' },
           { key: 'duplicate_suspect_groups', label: '疑似重复组' },
           { key: 'no_camelot_count', label: '缺失 Camelot' },
           { key: 'no_path_count', label: '缺失路径' },
-          { key: 'dispute_count', label: '已知争议数' }
+          { key: 'dispute_count', label: '已知争议数', target: 'check-sec-disputes' }
         ];
 
         const cardsHtml = `
@@ -1863,11 +1966,13 @@
             ${summaryItems.map(item => {
               const val = Number(s[item.key] ?? 0);
               const isOk = val === 0;
+              const clickable = item.target && val > 0;
               return `
-                <div class="check-card ${isOk ? 'status-ok' : 'status-warn'}">
+                <div class="check-card ${isOk ? 'status-ok' : 'status-warn'}${clickable ? ' clickable' : ''}"${clickable ? ` data-target="${item.target}" title="点击跳到下方名单"` : ''}>
                   <div class="stat-label">${item.label}</div>
                   <div class="check-num">${isNaN(val) ? '--' : val}</div>
                   ${isOk ? '<span class="badge badge-green">正常</span>' : '<span class="badge badge-warn">需关注</span>'}
+                  ${clickable ? '<div class="check-jump-hint">点击查看名单 ↓</div>' : ''}
                 </div>
               `;
             }).join('')}
@@ -1948,19 +2053,32 @@
 
         container.innerHTML = `
           ${cardsHtml}
-          <div class="check-section">
+          <div class="check-section" id="check-sec-estimate">
             <h3 class="sub-title">估算调性名单 (${estTracks.length})</h3>
             ${estHtml}
           </div>
-          <div class="check-section">
+          <div class="check-section" id="check-sec-suspects">
             <h3 class="sub-title">BPM 嫌疑名单 (${suspects.length})</h3>
             ${suspectsHtml}
           </div>
-          <div class="check-section">
+          <div class="check-section" id="check-sec-disputes">
             <h3 class="sub-title">已知争议清单 (${disputes.length})</h3>
             ${disputesHtml}
           </div>
         `;
+
+        // 统计卡片点击 → 平滑滚到对应名单，并闪一下描边提醒落点
+        container.querySelectorAll('.check-card.clickable').forEach(card => {
+          card.addEventListener('click', () => {
+            const el = document.getElementById(card.dataset.target);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            el.classList.remove('flash');
+            void el.offsetWidth;
+            el.classList.add('flash');
+            setTimeout(() => el.classList.remove('flash'), 1300);
+          });
+        });
       }
 
       $('#btn-refresh-check').addEventListener('click', () => loadLibraryCheck());
