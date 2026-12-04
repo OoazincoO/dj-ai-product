@@ -25,10 +25,12 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 [Files]
 ; 打包产物全量装入程序目录，但不带数据库（数据归数据目录管）
 Source: "dist\DJ-AI\*"; DestDir: "{app}"; Excludes: "dj_library.db"; Flags: recursesubdirs createallsubdirs
+; 图标文件单独装一份，快捷方式直接指它，不依赖 exe 内嵌图标是否被系统缓存
+Source: "DJ-AI.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\DJ AI 产品"; Filename: "{app}\DJ-AI.exe"
-Name: "{autodesktop}\DJ AI 产品"; Filename: "{app}\DJ-AI.exe"; Tasks: desktopicon
+Name: "{group}\DJ AI 产品"; Filename: "{app}\DJ-AI.exe"; IconFilename: "{app}\DJ-AI.ico"
+Name: "{autodesktop}\DJ AI 产品"; Filename: "{app}\DJ-AI.exe"; IconFilename: "{app}\DJ-AI.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\DJ-AI.exe"; Description: "现在启动 DJ AI 产品"; Flags: nowait postinstall skipifsilent

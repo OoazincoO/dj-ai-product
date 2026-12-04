@@ -1493,8 +1493,9 @@
           sec.classList.toggle('active', sec.id === `view-${viewName}`);
         });
 
-        // 首次切换到对应视图时自动拉取数据
-        if (viewName === 'library' && !loadedViews.library) {
+        // 首次切换到对应视图时自动拉取数据；曲库有新增（扫描/上传完成）时切回也重拉
+        if (viewName === 'library' && (!loadedViews.library || libraryDirty)) {
+          libraryDirty = false;
           loadLibraryView();
         } else if (viewName === 'playlists' && !loadedViews.playlists) {
           loadPlaylists();
@@ -1546,14 +1547,21 @@
       // 曲库全量拉一次缓存在本地，搜索在本地按 歌名/调性/Camelot/BPM 多字段过滤
       // （后端 q 只按歌名匹配，本地过滤才能实现搜索框承诺的多字段搜索，且响应更快）
       let allTracksCache = null;
+      // 加载代次令牌：多次加载重叠时，只有最新一次的结果允许写缓存/渲染，
+      // 防止「旧请求后返回、把新数据盖掉」导致列表看起来没刷新
+      let tracksReqToken = 0;
+      // 扫描/上传完成后置脏：切回曲库视图时强制重拉
+      let libraryDirty = false;
 
       async function loadTracks(query = '') {
+        const myToken = ++tracksReqToken;
         showError('library-error', '');
         try {
           if (!allTracksCache) {
             setLoading('library-loading', true);
             // 接口返回 {items:[...]} 且默认只给 50 首，必须带 limit=500 并拆 items
             const data = await apiFetch('/api/tracks?limit=500');
+            if (myToken !== tracksReqToken) return; // 已被更新的加载接管，丢弃旧结果
             allTracksCache = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
           }
           const kw = query.trim().toLowerCase();
@@ -1645,6 +1653,14 @@
         el.classList.toggle('error', !!isError);
       }
 
+      // 加歌完成后的强制刷新：立刻刷一次 + 900ms 后再刷一次兜底，
+      // 并置脏标记保证切走又切回曲库时也会重拉——不再需要手动点「刷新曲库」
+      function refreshAfterAdd() {
+        libraryDirty = true;
+        loadLibraryView();
+        setTimeout(() => { libraryDirty = false; loadLibraryView(); }, 900);
+      }
+
       async function startScan() {
         const folder = scanFolderInput.value.trim();
         if (!folder) { setAddResult('先填歌曲所在的文件夹路径，或点「选择文件夹…」。', true); return; }
@@ -1677,7 +1693,7 @@
             hideAddProgress();
             $('#btn-scan').disabled = false;
             setAddResult(`扫描完成：新增 ${st.added} 首，更新 ${st.updated}，已关联 ${st.linked}，未变化 ${st.unchanged}，跳过 ${st.skipped}。`);
-            loadLibraryView();
+            refreshAfterAdd();
           } else if (state === 'error') {
             clearInterval(timer);
             hideAddProgress();
@@ -1691,14 +1707,23 @@
       scanFolderInput.addEventListener('keydown', e => { if (e.key === 'Enter') startScan(); });
 
       // 桌面壳：原生文件夹选择框（浏览器里没有这个能力，按钮保持隐藏）
-      if (window.pywebview && window.pywebview.api && window.pywebview.api.pick_folder) {
-        const pf = $('#btn-pick-folder');
-        pf.style.display = '';
-        pf.addEventListener('click', async () => {
-          const p = await window.pywebview.api.pick_folder();
-          if (p) { scanFolderInput.value = p; startScan(); }
-        });
+      // 注意：pywebview 的桥对象是页面加载后才注入的，必须等 pywebviewready 事件，
+      // 只在脚本启动时查一次会查不到（按钮会一直藏着）
+      let pickFolderBound = false;
+      function initPickFolder() {
+        if (pickFolderBound) return;
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.pick_folder) {
+          pickFolderBound = true;
+          const pf = $('#btn-pick-folder');
+          pf.style.display = '';
+          pf.addEventListener('click', async () => {
+            const p = await window.pywebview.api.pick_folder();
+            if (p) { scanFolderInput.value = p; startScan(); }
+          });
+        }
       }
+      initPickFolder();
+      window.addEventListener('pywebviewready', initPickFolder);
 
       const fileInput = $('#file-input');
       $('#btn-pick-files').addEventListener('click', () => fileInput.click());
@@ -1722,7 +1747,7 @@
           const failed = data.results.filter(r => r.status === 'failed' || r.status === 'skipped').length;
           hideAddProgress();
           setAddResult(`添加完成：新增 ${data.added} 首${exists ? `，已存在跳过 ${exists} 首` : ''}${failed ? `，失败 ${failed} 首` : ''}。`);
-          loadLibraryView();
+          refreshAfterAdd();
         } catch (err) {
           hideAddProgress();
           setAddResult(`上传失败：${err.message}`, true);
