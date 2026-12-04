@@ -1325,29 +1325,6 @@
       </div>
       <div class="drop-overlay" id="drop-overlay"><div class="drop-box">松手，把歌曲放进曲库</div></div>
 
-      <!-- 设置弹窗（v1.1）：DeepSeek Key 由用户自己填，只存本机 -->
-      <div class="settings-overlay" id="settings-overlay" style="display:none;">
-        <div class="card settings-card">
-          <div class="settings-head">
-            <h3>设置</h3>
-            <button class="btn btn-sm" id="btn-close-settings" type="button">关闭</button>
-          </div>
-          <label class="settings-label" for="set-ds-key">DeepSeek API Key</label>
-          <input type="password" id="set-ds-key" class="input" placeholder="sk-..." autocomplete="off" style="width:100%;" />
-          <div class="ai-hint" id="set-ds-status" style="margin-top:6px;">未设置</div>
-          <label class="settings-label" for="set-ds-model">模型</label>
-          <select id="set-ds-model" class="select" style="width:100%;">
-            <option value="deepseek-chat">deepseek-chat（快，日常解读够用）</option>
-            <option value="deepseek-reasoner">deepseek-reasoner（慢一些，推理更深）</option>
-          </select>
-          <p class="ai-hint" style="margin-top:12px;">Key 只保存在这台电脑的数据目录里，只会发给 DeepSeek 官方接口。AI 只做推荐解读、编排解说和一句话解析；核心推荐与编排不依赖它，没填 Key 也能正常用。</p>
-          <div class="settings-actions">
-            <button class="btn" id="btn-clear-key" type="button">清除 Key</button>
-            <button class="btn btn-primary" id="btn-save-settings" type="button">保存</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Stats 概览卡片 -->
       <div class="stats-grid" id="stats-grid">
         <div class="stat-card">
@@ -1533,6 +1510,28 @@
       <div id="check-result"></div>
     </section>
   </main>
+      <!-- 设置弹窗（v1.1）：DeepSeek Key 由用户自己填，只存本机 -->
+      <div class="settings-overlay" id="settings-overlay" style="display:none;">
+        <div class="card settings-card">
+          <div class="settings-head">
+            <h3>设置</h3>
+            <button class="btn btn-sm" id="btn-close-settings" type="button">关闭</button>
+          </div>
+          <label class="settings-label" for="set-ds-key">DeepSeek API Key</label>
+          <input type="password" id="set-ds-key" class="input" placeholder="sk-..." autocomplete="off" style="width:100%;" />
+          <div class="ai-hint" id="set-ds-status" style="margin-top:6px;">未设置</div>
+          <label class="settings-label" for="set-ds-model">模型</label>
+          <select id="set-ds-model" class="select" style="width:100%;">
+            <option value="deepseek-chat">deepseek-chat（快，日常解读够用）</option>
+            <option value="deepseek-reasoner">deepseek-reasoner（慢一些，推理更深）</option>
+          </select>
+          <p class="ai-hint" style="margin-top:12px;">Key 只保存在这台电脑的数据目录里，只会发给 DeepSeek 官方接口。AI 只做推荐解读、编排解说和一句话解析；核心推荐与编排不依赖它，没填 Key 也能正常用。</p>
+          <div class="settings-actions">
+            <button class="btn" id="btn-clear-key" type="button">清除 Key</button>
+            <button class="btn btn-primary" id="btn-save-settings" type="button">保存</button>
+          </div>
+        </div>
+      </div>
 
   <script>
     (() => {
@@ -1660,6 +1659,7 @@
       }
 
       $$('.nav-btn').forEach(btn => {
+        if (btn.id === 'btn-open-settings') return; // 设置是弹窗按钮，不参与视图切换
         btn.addEventListener('click', () => switchView(btn.dataset.view));
       });
 
