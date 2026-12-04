@@ -991,6 +991,107 @@
       color: var(--text-muted);
     }
 
+    /* ================= 添加歌曲面板（v1.0） ================= */
+    .add-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .add-panel.emphasis {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.15);
+    }
+
+    .add-panel-head {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .add-intro {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .add-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .add-row .input {
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .add-hint {
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+
+    .progress-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta, #ff2a85));
+      transition: width 0.3s ease;
+    }
+
+    .add-progress-text {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .add-result {
+      font-size: 13px;
+      color: var(--neon-green);
+      min-height: 0;
+    }
+
+    .add-result.error {
+      color: var(--neon-red);
+    }
+
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 6, 10, 0.78);
+    }
+
+    .drop-overlay.show {
+      display: flex;
+    }
+
+    .drop-box {
+      border: 2px dashed var(--neon-cyan);
+      border-radius: 16px;
+      padding: 44px 60px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--neon-cyan);
+      background: rgba(0, 229, 255, 0.06);
+      pointer-events: none;
+    }
+
     .check-section {
       margin-bottom: 22px;
       scroll-margin-top: 76px;
@@ -1093,6 +1194,30 @@
       </div>
 
       <div id="library-error"></div>
+
+      <!-- 添加歌曲面板（v1.0）：扫描文件夹 / 选文件 / 拖拽，三种方式加歌 -->
+      <div class="add-panel" id="add-panel">
+        <div class="add-panel-head">
+          <h3 class="sub-title" style="margin:0;">添加歌曲</h3>
+          <span class="add-intro" id="add-intro">把新歌放进曲库，自动分析 BPM / 调性 / 能量。</span>
+        </div>
+        <div class="add-row">
+          <input type="text" id="scan-folder" class="input" placeholder="歌曲所在文件夹，如 C:\Djmusic\all" autocomplete="off" />
+          <button class="btn" id="btn-pick-folder" style="display:none;">选择文件夹…</button>
+          <button class="btn btn-primary" id="btn-scan">扫描文件夹</button>
+        </div>
+        <div class="add-row">
+          <button class="btn" id="btn-pick-files">选择音频文件…</button>
+          <input type="file" id="file-input" accept=".mp3,.flac,.wav,.m4a,.ogg" multiple hidden />
+          <span class="add-hint">也可以把音频文件直接拖到页面任意位置，松手即添加。</span>
+        </div>
+        <div class="add-progress" id="add-progress" style="display:none;">
+          <div class="progress-track"><div class="progress-bar" id="add-progress-bar"></div></div>
+          <div class="add-progress-text" id="add-progress-text"></div>
+        </div>
+        <div class="add-result" id="add-result"></div>
+      </div>
+      <div class="drop-overlay" id="drop-overlay"><div class="drop-box">松手，把歌曲放进曲库</div></div>
 
       <!-- Stats 概览卡片 -->
       <div class="stats-grid" id="stats-grid">
@@ -1401,6 +1526,18 @@
           const minBpm = s.bpm_min !== undefined && s.bpm_min !== null ? Math.round(s.bpm_min) : '--';
           const maxBpm = s.bpm_max !== undefined && s.bpm_max !== null ? Math.round(s.bpm_max) : '--';
           $('#stat-bpm-range').textContent = `${minBpm} - ${maxBpm}`;
+
+          // 空库首启引导（v1.0）：高亮添加面板并换上欢迎文案
+          const panel = $('#add-panel');
+          if (panel) {
+            if (Number(s.total) === 0) {
+              panel.classList.add('emphasis');
+              $('#add-intro').textContent = '欢迎！你的曲库还是空的——扫描你的歌曲文件夹，或者把音频文件直接拖到页面上，添加你的第一首歌。';
+            } else {
+              panel.classList.remove('emphasis');
+              $('#add-intro').textContent = '把新歌放进曲库，自动分析 BPM / 调性 / 能量。';
+            }
+          }
         } catch (err) {
           showError('library-error', `统计信息加载失败：${err.message}`);
         }
@@ -1490,6 +1627,119 @@
       }
 
       $('#btn-refresh-library').addEventListener('click', () => loadLibraryView());
+
+      // ================= 添加歌曲（v1.0）：扫描文件夹 / 选文件 / 拖拽上传 =================
+      const AUDIO_EXT_LIST = ['.mp3', '.flac', '.wav', '.m4a', '.ogg'];
+      const scanFolderInput = $('#scan-folder');
+      try { scanFolderInput.value = localStorage.getItem('dj-last-folder') || ''; } catch (_) {}
+
+      function setAddProgress(pct, text) {
+        $('#add-progress').style.display = '';
+        $('#add-progress-bar').style.width = `${pct}%`;
+        $('#add-progress-text').textContent = text || '';
+      }
+      function hideAddProgress() { $('#add-progress').style.display = 'none'; }
+      function setAddResult(msg, isError = false) {
+        const el = $('#add-result');
+        el.textContent = msg || '';
+        el.classList.toggle('error', !!isError);
+      }
+
+      async function startScan() {
+        const folder = scanFolderInput.value.trim();
+        if (!folder) { setAddResult('先填歌曲所在的文件夹路径，或点「选择文件夹…」。', true); return; }
+        try { localStorage.setItem('dj-last-folder', folder); } catch (_) {}
+        setAddResult('');
+        $('#btn-scan').disabled = true;
+        try {
+          await apiFetch('/api/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder })
+          });
+          setAddProgress(0, '扫描启动…');
+          pollScanStatus();
+        } catch (err) {
+          setAddResult(`扫描没启动起来：${err.message}`, true);
+          $('#btn-scan').disabled = false;
+        }
+      }
+
+      function pollScanStatus() {
+        const timer = setInterval(async () => {
+          let st;
+          try { st = await apiFetch('/api/scan/status'); } catch (_) { return; }
+          const state = st.status || st.state;
+          const pct = st.total ? Math.round((st.done || 0) / st.total * 100) : 0;
+          setAddProgress(pct, `扫描中 ${st.done || 0}/${st.total || 0}${st.current ? '：' + st.current : ''}`);
+          if (state === 'done') {
+            clearInterval(timer);
+            hideAddProgress();
+            $('#btn-scan').disabled = false;
+            setAddResult(`扫描完成：新增 ${st.added} 首，更新 ${st.updated}，已关联 ${st.linked}，未变化 ${st.unchanged}，跳过 ${st.skipped}。`);
+            loadLibraryView();
+          } else if (state === 'error') {
+            clearInterval(timer);
+            hideAddProgress();
+            $('#btn-scan').disabled = false;
+            setAddResult(`扫描出错：${st.message || '未知错误'}`, true);
+          }
+        }, 700);
+      }
+
+      $('#btn-scan').addEventListener('click', startScan);
+      scanFolderInput.addEventListener('keydown', e => { if (e.key === 'Enter') startScan(); });
+
+      // 桌面壳：原生文件夹选择框（浏览器里没有这个能力，按钮保持隐藏）
+      if (window.pywebview && window.pywebview.api && window.pywebview.api.pick_folder) {
+        const pf = $('#btn-pick-folder');
+        pf.style.display = '';
+        pf.addEventListener('click', async () => {
+          const p = await window.pywebview.api.pick_folder();
+          if (p) { scanFolderInput.value = p; startScan(); }
+        });
+      }
+
+      const fileInput = $('#file-input');
+      $('#btn-pick-files').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        if (fileInput.files.length) uploadFiles(fileInput.files);
+        fileInput.value = '';
+      });
+
+      async function uploadFiles(fileList) {
+        const files = [...fileList].filter(f => AUDIO_EXT_LIST.some(ext => f.name.toLowerCase().endsWith(ext)));
+        if (!files.length) { setAddResult('没有可添加的音频文件（支持 mp3 / flac / wav / m4a / ogg）。', true); return; }
+        setAddResult('');
+        setAddProgress(35, `正在上传并分析 ${files.length} 个文件，稍等…`);
+        const fd = new FormData();
+        files.forEach(f => fd.append('files', f));
+        try {
+          const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+          if (!resp.ok) throw new Error(`服务器返回 ${resp.status}`);
+          const data = await resp.json();
+          const exists = data.results.filter(r => r.status === 'exists').length;
+          const failed = data.results.filter(r => r.status === 'failed' || r.status === 'skipped').length;
+          hideAddProgress();
+          setAddResult(`添加完成：新增 ${data.added} 首${exists ? `，已存在跳过 ${exists} 首` : ''}${failed ? `，失败 ${failed} 首` : ''}。`);
+          loadLibraryView();
+        } catch (err) {
+          hideAddProgress();
+          setAddResult(`上传失败：${err.message}`, true);
+        }
+      }
+
+      // 全窗口拖拽：拖入高亮提示层，松手上传
+      let dragDepth = 0;
+      window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#drop-overlay').classList.add('show'); });
+      window.addEventListener('dragover', e => e.preventDefault());
+      window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('#drop-overlay').classList.remove('show'); });
+      window.addEventListener('drop', e => {
+        e.preventDefault();
+        dragDepth = 0;
+        $('#drop-overlay').classList.remove('show');
+        if (e.dataTransfer && e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+      });
 
       $('#library-search').addEventListener('input', (e) => {
         const val = e.target.value;

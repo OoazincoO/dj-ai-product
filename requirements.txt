@@ -4,3 +4,4 @@ mutagen
 librosa
 numpy
 pywebview
+python-multipart
