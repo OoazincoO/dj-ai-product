@@ -1,0 +1,12 @@
+# 个人数据：曲库数据库与特征表不进仓库
+*.db
+dj_library_features*.csv
+
+# Python
+__pycache__/
+*.pyc
+
+# 打包产物
+build/
+dist/
+*.spec

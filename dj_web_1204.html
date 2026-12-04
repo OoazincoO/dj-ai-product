@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DJ AI 混音工作台</title>
+  <style>
+    /* ================= 全局变量与深色电音主题 ================= */
+    :root {
+      --bg-base: #080a0f;
+      --bg-surface: #10141e;
+      --bg-card: #151a27;
+      --bg-card-hover: #1b2233;
+      --bg-input: #0b0e16;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+
+      --text-primary: #eef2ff;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --neon-cyan: #00e5ff;
+      --neon-cyan-dim: rgba(0, 229, 255, 0.14);
+      --neon-magenta: #ff2a85;
+      --neon-magenta-dim: rgba(255, 42, 133, 0.15);
+      --neon-green: #00e676;
+      --neon-green-dim: rgba(0, 230, 118, 0.14);
+      --neon-amber: #ffb300;
+      --neon-amber-dim: rgba(255, 179, 0, 0.15);
+      --neon-red: #ff4d4f;
+      --neon-red-dim: rgba(255, 77, 79, 0.15);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.4);
+      --font-sans: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(0, 229, 255, 0.07) 0%, transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(255, 42, 133, 0.06) 0%, transparent 40%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ================= 顶部导航栏 ================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(8, 10, 15, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 60px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      box-shadow: 0 0 10px var(--neon-cyan), 0 0 20px var(--neon-cyan);
+    }
+
+    .brand span {
+      background: linear-gradient(90deg, #ffffff, var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 8px 0;
+    }
+
+    .nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-btn.active {
+      color: var(--bg-base);
+      background: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+
+    /* ================= 主容器与视图切换 ================= */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    .view {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ================= 通用组件：卡片、按钮、表单、徽章 ================= */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 18px;
+      border-radius: 2px;
+      background: var(--neon-cyan);
+      box-shadow: 0 0 8px var(--neon-cyan);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--neon-cyan);
+      color: #05080d;
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #33ebff;
+      border-color: #33ebff;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.45);
+    }
+
+    .btn-magenta {
+      background: var(--neon-magenta-dim);
+      color: #ff6ba8;
+      border-color: rgba(255, 42, 133, 0.4);
+    }
+
+    .btn-magenta:hover:not(:disabled) {
+      background: rgba(255, 42, 133, 0.25);
+      border-color: var(--neon-magenta);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.14);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .badge-cyan {
+      background: var(--neon-cyan-dim);
+      color: var(--neon-cyan);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+    }
+
+    .badge-magenta {
+      background: var(--neon-magenta-dim);
+      color: #ff6ba8;
+      border: 1px solid rgba(255, 42, 133, 0.3);
+    }
+
+    .badge-green {
+      background: var(--neon-green-dim);
+      color: var(--neon-green);
+      border: 1px solid rgba(0, 230, 118, 0.3);
+    }
+
+    .badge-warn {
+      background: var(--neon-amber-dim);
+      color: var(--neon-amber);
+      border: 1px solid rgba(255, 179, 0, 0.32);
+    }
+
+    .badge-red {
+      background: var(--neon-red-dim);
+      color: #ff7875;
+      border: 1px solid rgba(255, 77, 79, 0.35);
+    }
+
+    .badge-muted {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ================= 提示条（错误 / 加载 / 空状态） ================= */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      margin-bottom: 16px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .alert-error {
+      background: var(--neon-red-dim);
+      border: 1px solid rgba(255, 77, 79, 0.4);
+      color: #ffa39e;
+    }
+
+    .alert-warn {
+      background: var(--neon-amber-dim);
+      border: 1px solid rgba(255, 179, 0, 0.4);
+      color: #ffd666;
+    }
+
+    .alert-success {
+      background: var(--neon-green-dim);
+      border: 1px solid rgba(0, 230, 118, 0.35);
+      color: #87f7b7;
+    }
+
+    .loading-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 36px 16px;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(0, 229, 255, 0.2);
+      border-top-color: var(--neon-cyan);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* ================= 能量条（0 ~ 0.5 标尺） ================= */
+    .energy-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 110px;
+    }
+
+    .energy-bar-bg {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .energy-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--neon-magenta));
+      transition: width 0.25s ease;
+    }
+
+    .energy-target-marker {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 3px;
+      background: #ffffff;
+      border-radius: 2px;
+      box-shadow: 0 0 8px #ffffff, 0 0 12px var(--neon-amber);
+      transform: translateX(-50%);
+      z-index: 2;
+    }
+
+    .energy-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* ================= 1. 曲库视图 ================= */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--neon-cyan);
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 2px 6px;
+    }
+
+    .search-clear:hover {
+      color: var(--text-primary);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-weight: 600;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      vertical-align: middle;
+    }
+
+    tbody tr.clickable-row {
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+
+    tbody tr.clickable-row:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .track-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      word-break: break-word;
+      max-width: 360px;
+    }
+
+    /* ================= 2. 推荐视图 ================= */
+    .recommend-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .recommend-form .input-grow {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .recommend-form .select-top {
+      width: 120px;
+    }
+
+    .seed-card {
+      border-color: rgba(0, 229, 255, 0.35);
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.07), var(--bg-card));
+      margin-bottom: 20px;
+    }
+
+    .seed-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .meta-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .meta-pill strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      margin-left: 4px;
+    }
+
+    .candidate-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .candidate-card {
+      display: grid;
+      grid-template-columns: 96px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      padding: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .candidate-card:hover {
+      border-color: rgba(0, 229, 255, 0.35);
+    }
+
+    .score-box {
+      text-align: center;
+      padding: 10px 8px;
+      border-radius: var(--radius-md);
+      background: rgba(0, 229, 255, 0.08);
+      border: 1px solid rgba(0, 229, 255, 0.22);
+    }
+
+    .score-num {
+      font-size: 24px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--neon-cyan);
+      line-height: 1.1;
+    }
+
+    .score-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .score-bar-track {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      background: var(--neon-cyan);
+    }
+
+    .candidate-main {
+      min-width: 0;
+    }
+
+    .candidate-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      word-break: break-word;
+    }
+
+    .candidate-diffs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+
+    /* ================= 3. 编排视图 ================= */
+    .arrange-form {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.4fr 1.5fr auto;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .arrange-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 20px;
+      border-color: rgba(255, 42, 133, 0.3);
+      background: linear-gradient(135deg, rgba(255, 42, 133, 0.06), var(--bg-card));
+    }
+
+    .arrange-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .arrange-metric-item .label {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .arrange-metric-item .val {
+      font-size: 20px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .chain-list {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-left: 18px;
+    }
+
+    .chain-list::before {
+      content: "";
+      position: absolute;
+      left: 33px;
+      top: 24px;
+      bottom: 24px;
+      width: 2px;
+      background: linear-gradient(180deg, var(--neon-cyan), var(--neon-magenta));
+      opacity: 0.45;
+    }
+
+    .chain-item {
+      position: relative;
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .chain-pos {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--bg-base);
+      border: 2px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.3);
+      margin-top: 12px;
+    }
+
+    .chain-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .chain-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .chain-energy-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: var(--radius-sm);
+    }
+
+    .chain-energy-row .energy-wrap {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .chain-reason {
+      font-size: 13px;
+      color: var(--text-secondary);
+      border-left: 2px solid var(--neon-magenta);
+      padding-left: 10px;
+      margin-top: 8px;
+    }
+
+    /* ================= 4. 歌单视图 ================= */
+    .playlists-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .playlist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .playlist-item {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .playlist-item:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .playlist-item.active {
+      border-color: var(--neon-cyan);
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.08), var(--bg-card));
+    }
+
+    .playlist-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .playlist-name {
+      font-weight: 700;
+      font-size: 15px;
+      word-break: break-word;
+    }
+
+    .playlist-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ================= 5. 体检视图 ================= */
+    .check-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .check-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+    }
+
+    .check-card.status-ok {
+      border-color: rgba(0, 230, 118, 0.32);
+      background: linear-gradient(180deg, rgba(0, 230, 118, 0.06), var(--bg-card));
+    }
+
+    .check-card.status-warn {
+      border-color: rgba(255, 179, 0, 0.35);
+      background: linear-gradient(180deg, rgba(255, 179, 0, 0.06), var(--bg-card));
+    }
+
+    .check-num {
+      font-size: 26px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      margin: 4px 0;
+    }
+
+    .check-card.status-ok .check-num {
+      color: var(--neon-green);
+    }
+
+    .check-card.status-warn .check-num {
+      color: var(--neon-amber);
+    }
+
+    .check-section {
+      margin-bottom: 22px;
+    }
+
+    .sub-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ================= 响应式适配（手机端） ================= */
+    @media (max-width: 900px) {
+      .arrange-form {
+        grid-template-columns: 1fr 1fr;
+      }
+      .arrange-form .field-start {
+        grid-column: 1 / -1;
+      }
+      .arrange-form .field-submit {
+        grid-column: 1 / -1;
+      }
+      .playlists-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner {
+        padding: 8px 12px;
+      }
+      .container {
+        padding: 14px 12px 36px;
+      }
+      .arrange-form {
+        grid-template-columns: 1fr;
+      }
+      .candidate-card {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .score-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 14px;
+      }
+      .score-bar-track {
+        display: none;
+      }
+      .chain-list {
+        padding-left: 0;
+      }
+      .chain-list::before {
+        left: 16px;
+      }
+      th, td {
+        padding: 9px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span>DJ AI 混音工作台</span>
+      </div>
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="nav-btn active" data-view="library">曲库</button>
+        <button class="nav-btn" data-view="recommend">推荐</button>
+        <button class="nav-btn" data-view="arrange">编排</button>
+        <button class="nav-btn" data-view="playlists">歌单</button>
+        <button class="nav-btn" data-view="check">体检</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== 1. 曲库视图 ==================== -->
+    <section id="view-library" class="view active">
+      <div class="section-header">
+        <h2 class="section-title">曲库总览</h2>
+        <button class="btn btn-sm" id="btn-refresh-library">刷新曲库</button>
+      </div>
+
+      <div id="library-error"></div>
+
+      <!-- Stats 概览卡片 -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">总曲数</div>
+          <div class="stat-value" id="stat-total">--</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">标签调性覆盖率</div>
+          <div class="stat-value" id="stat-coverage">--</div>
+          <div class="stat-sub" id="stat-tag-count">含标签曲目: --</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">BPM 区间</div>
+          <div class="stat-value" id="stat-bpm-range">--</div>
+        </div>
+      </div>
+
+      <!-- 搜索过滤 -->
+      <div class="search-bar">
+        <div class="search-input-wrap">
+          <input type="text" id="library-search" class="input" placeholder="搜歌名 / 调性 / Camelot（如 3A）/ BPM（如 122），区间写 120-125，120+ 表示不低于..." autocomplete="off" />
+          <button class="search-clear" id="library-search-clear" title="清空搜索" style="display:none;">×</button>
+        </div>
+      </div>
+
+      <div id="library-loading" class="loading-box" style="display:none;">
+        <div class="spinner"></div>
+        <span>正在加载曲库数据...</span>
+      </div>
+
+      <div class="table-wrap" id="library-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>歌名</th>
+              <th>BPM</th>
+              <th>调性</th>
+              <th>Camelot</th>
+              <th>能量 (0~0.5)</th>
+              <th>时长</th>
+            </tr>
+          </thead>
+          <tbody id="library-tbody"></tbody>
+        </table>
+      </div>
+      <div class="stat-sub" id="library-tip" style="margin-top:10px;">提示：点击曲库中的任意一行，即可直接以该曲目为种子生成混音推荐。</div>
+    </section>
+
+    <!-- ==================== 2. 推荐视图 ==================== -->
+    <section id="view-recommend" class="view">
+      <div class="section-header">
+        <h2 class="section-title">智能接歌推荐</h2>
+      </div>
+
+      <div id="recommend-error"></div>
+
+      <form class="recommend-form" id="recommend-form">
+        <input type="text" id="recommend-query" class="input input-grow" placeholder="输入歌名的一部分作为种子曲目..." required />
+        <select id="recommend-top" class="select select-top" title="返回候选数量">
+          <option value="5" selected>Top 5</option>
+          <option value="8">Top 8</option>
+          <option value="10">Top 10</option>
+        </select>
+        <button type="submit" class="btn btn-primary" id="btn-recommend-submit">获取推荐</button>
+      </form>
+
+      <div id="recommend-loading" class="loading-box" style="display:none;">
+        <div class="spinner"></div>
+        <span>正在计算匹配度...</span>
+      </div>
+
+      <div id="recommend-result">
+        <div class="empty-state card">请输入歌名关键词，或从「曲库」点击任意歌曲进入推荐。</div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 编排视图 ==================== -->
+    <section id="view-arrange" class="view">
+      <div class="section-header">
+        <h2 class="section-title">AI 自动编排 Set</h2>
+      </div>
+
+      <div id="arrange-error"></div>
+
+      <form class="card arrange-form" id="arrange-form">
+        <div class="field field-start">
+          <label for="arrange-start">起点歌名</label>
+          <input type="text" id="arrange-start" class="input" placeholder="输入起点歌名的一部分..." required />
+        </div>
+        <div class="field">
+          <label for="arrange-minutes">目标分钟数</label>
+          <input type="number" id="arrange-minutes" class="input" value="30" min="5" max="300" required />
+        </div>
+        <div class="field">
+          <label for="arrange-template">能量曲线模板</label>
+          <select id="arrange-template" class="select">
+            <option value="warmup">warmup - 低开缓升</option>
+            <option value="ramp" selected>ramp - 持续爬升</option>
+            <option value="peak">peak - 高位稳顶</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="arrange-save-as">保存为歌单（可选）</label>
+          <input type="text" id="arrange-save-as" class="input" placeholder="留空则不保存" />
+        </div>
+        <div class="field field-submit">
+          <button type="submit" class="btn btn-primary" id="btn-arrange-submit" style="width:100%;">开始编排</button>
+        </div>
+      </form>
+
+      <div id="arrange-loading" class="loading-box" style="display:none;">
+        <div class="spinner"></div>
+        <span>正在规划混音歌单链...</span>
+      </div>
+
+      <div id="arrange-result">
+        <div class="empty-state card">填写起点歌名与目标时长，生成连续混音歌单链。</div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 歌单视图 ==================== -->
+    <section id="view-playlists" class="view">
+      <div class="section-header">
+        <h2 class="section-title">已存歌单</h2>
+        <button class="btn btn-sm" id="btn-refresh-playlists">刷新列表</button>
+      </div>
+
+      <div id="playlists-error"></div>
+
+      <div id="playlists-loading" class="loading-box" style="display:none;">
+        <div class="spinner"></div>
+        <span>正在加载歌单列表...</span>
+      </div>
+
+      <div class="playlists-layout">
+        <div class="playlist-list" id="playlist-list"></div>
+        <div class="card" id="playlist-detail">
+          <div class="empty-state">点击左侧歌单查看曲目顺序与详情。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 体检视图 ==================== -->
+    <section id="view-check" class="view">
+      <div class="section-header">
+        <h2 class="section-title">曲库健康体检</h2>
+        <button class="btn btn-sm btn-primary" id="btn-refresh-check">重新体检</button>
+      </div>
+
+      <div id="check-error"></div>
+
+      <div id="check-loading" class="loading-box" style="display:none;">
+        <div class="spinner"></div>
+        <span>正在扫描曲库元数据与潜在异常...</span>
+      </div>
+
+      <div id="check-result"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ================= 工具函数 =================
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      // HTML 转义，防止歌名或路径中的特殊字符破坏页面
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // 秒数转换为 m:ss 格式
+      function formatDuration(sec) {
+        if (sec === null || sec === undefined || isNaN(Number(sec))) return '--:--';
+        const total = Math.max(0, Math.round(Number(sec)));
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      // 能量值转换为 0~0.5 标尺百分比（超出 0.5 截断为 100%）
+      function energyPercent(val) {
+        if (val === null || val === undefined || isNaN(Number(val))) return 0;
+        return Math.min(100, Math.max(0, (Number(val) / 0.5) * 100));
+      }
+
+      function formatNum(val, digits = 2) {
+        if (val === null || val === undefined || isNaN(Number(val))) return '--';
+        return Number(val).toFixed(digits);
+      }
+
+      // 渲染能量条（支持可选的 targetEnergy 对比标线）
+      function renderEnergyBar(energy, targetEnergy = null) {
+        const pct = energyPercent(energy);
+        const targetHtml = (targetEnergy !== null && targetEnergy !== undefined && !isNaN(Number(targetEnergy)))
+          ? `<div class="energy-target-marker" style="left:${energyPercent(targetEnergy).toFixed(1)}%" title="目标能量: ${formatNum(targetEnergy, 3)}"></div>`
+          : '';
+        return `
+          <div class="energy-wrap">
+            <div class="energy-bar-bg">
+              <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
+              ${targetHtml}
+            </div>
+            <span class="energy-val">${formatNum(energy, 2)}</span>
+          </div>
+        `;
+      }
+
+      // 统一 fetch 封装，处理 HTTP 错误与网络异常
+      async function apiFetch(url, options = {}) {
+        let res;
+        try {
+          res = await fetch(url, options);
+        } catch (err) {
+          throw new Error('网络请求失败，请确认本地后端服务 (http://127.0.0.1:8000/) 正在运行');
+        }
+        if (!res.ok) {
+          let detail = '';
+          try {
+            const data = await res.json();
+            detail = data.detail || data.message || JSON.stringify(data);
+          } catch (_) {
+            try {
+              detail = await res.text();
+            } catch (__) {}
+          }
+          throw new Error(`请求失败 (${res.status})${detail ? '：' + detail : ''}`);
+        }
+        return res.json();
+      }
+
+      function showError(containerId, message) {
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        if (!message) {
+          el.innerHTML = '';
+          return;
+        }
+        el.innerHTML = `
+          <div class="alert alert-error">
+            <span>⚠️ ${escapeHtml(message)}</span>
+            <button class="btn btn-sm" onclick="this.parentElement.remove()">关闭</button>
+          </div>
+        `;
+      }
+
+      function setLoading(loadingId, isLoading) {
+        const el = document.getElementById(loadingId);
+        if (el) el.style.display = isLoading ? 'flex' : 'none';
+      }
+
+      // ================= 视图路由控制 =================
+      const loadedViews = {
+        library: false,
+        playlists: false,
+        check: false
+      };
+
+      function switchView(viewName) {
+        $$('.nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === viewName);
+        });
+        $$('.view').forEach(sec => {
+          sec.classList.toggle('active', sec.id === `view-${viewName}`);
+        });
+
+        // 首次切换到对应视图时自动拉取数据
+        if (viewName === 'library' && !loadedViews.library) {
+          loadLibraryView();
+        } else if (viewName === 'playlists' && !loadedViews.playlists) {
+          loadPlaylists();
+        } else if (viewName === 'check' && !loadedViews.check) {
+          loadLibraryCheck();
+        }
+      }
+
+      $$('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      // ================= 1. 曲库逻辑 =================
+      let searchTimer = null;
+
+      async function loadStats() {
+        try {
+          const s = await apiFetch('/api/stats');
+          $('#stat-total').textContent = s.total ?? '--';
+
+          let covText = '--';
+          if (s.tag_key_coverage !== null && s.tag_key_coverage !== undefined) {
+            const cov = Number(s.tag_key_coverage);
+            covText = (cov <= 1 && cov > 0) ? `${(cov * 100).toFixed(1)}%` : `${cov.toFixed(1)}%`;
+          }
+          $('#stat-coverage').textContent = covText;
+          $('#stat-tag-count').textContent = `含标签曲目: ${s.tag_key_count ?? '--'}`;
+
+          const minBpm = s.bpm_min !== undefined && s.bpm_min !== null ? Math.round(s.bpm_min) : '--';
+          const maxBpm = s.bpm_max !== undefined && s.bpm_max !== null ? Math.round(s.bpm_max) : '--';
+          $('#stat-bpm-range').textContent = `${minBpm} - ${maxBpm}`;
+        } catch (err) {
+          showError('library-error', `统计信息加载失败：${err.message}`);
+        }
+      }
+
+      // 曲库全量拉一次缓存在本地，搜索在本地按 歌名/调性/Camelot/BPM 多字段过滤
+      // （后端 q 只按歌名匹配，本地过滤才能实现搜索框承诺的多字段搜索，且响应更快）
+      let allTracksCache = null;
+
+      async function loadTracks(query = '') {
+        showError('library-error', '');
+        try {
+          if (!allTracksCache) {
+            setLoading('library-loading', true);
+            // 接口返回 {items:[...]} 且默认只给 50 首，必须带 limit=500 并拆 items
+            const data = await apiFetch('/api/tracks?limit=500');
+            allTracksCache = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+          }
+          const kw = query.trim().toLowerCase();
+          // BPM 区间写法：120-125 / 120~125 / 120到125 → 按区间筛；120+ → 不低于；-120 → 不高于
+          const rangeM = kw.match(/^(\d{2,3})\s*[-~到]\s*(\d{2,3})$/);
+          const plusM = kw.match(/^(\d{2,3})\s*\+$/);
+          const minusM = kw.match(/^-\s*(\d{2,3})$/);
+          let filtered;
+          if (rangeM) {
+            const lo = Number(rangeM[1]), hi = Number(rangeM[2]);
+            filtered = allTracksCache.filter(t => t.bpm >= Math.min(lo, hi) && t.bpm <= Math.max(lo, hi));
+          } else if (plusM) {
+            filtered = allTracksCache.filter(t => t.bpm >= Number(plusM[1]));
+          } else if (minusM) {
+            filtered = allTracksCache.filter(t => t.bpm <= Number(minusM[1]));
+          } else {
+            filtered = !kw ? allTracksCache : allTracksCache.filter(t =>
+              (t.file_name || '').toLowerCase().includes(kw) ||
+              (t.key_text || '').toLowerCase().includes(kw) ||
+              (t.camelot || '').toLowerCase() === kw ||
+              String(t.bpm ?? '').startsWith(kw));
+          }
+          renderTracksTable(filtered);
+        } catch (err) {
+          $('#library-tbody').innerHTML = '';
+          showError('library-error', err.message);
+        } finally {
+          setLoading('library-loading', false);
+        }
+      }
+
+      function renderTracksTable(tracks) {
+        const tbody = $('#library-tbody');
+        if (!tracks.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="empty-state">未找到匹配的曲目</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = tracks.map((t, idx) => {
+          const isEstimated = t.key_source !== 'tag';
+          const estBadge = isEstimated ? ` <span class="badge badge-warn">估算</span>` : '';
+          return `
+            <tr class="clickable-row" data-index="${idx}" title="点击以该曲目为种子获取推荐">
+              <td class="track-name">${escapeHtml(t.file_name)}</td>
+              <td class="mono">${t.bpm !== null && t.bpm !== undefined ? Number(t.bpm).toFixed(1) : '--'}</td>
+              <td>${escapeHtml(t.key_text || '--')}${estBadge}</td>
+              <td><span class="badge badge-cyan mono">${escapeHtml(t.camelot || '--')}</span></td>
+              <td>${renderEnergyBar(t.energy)}</td>
+              <td class="mono">${formatDuration(t.duration_s)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        // 绑定点击行跳转到「推荐」视图并触发推荐
+        tbody.querySelectorAll('tr.clickable-row').forEach(row => {
+          row.addEventListener('click', () => {
+            const track = tracks[Number(row.dataset.index)];
+            if (!track) return;
+            switchView('recommend');
+            $('#recommend-query').value = track.file_name || '';
+            runRecommend(track.file_name, $('#recommend-top').value);
+          });
+        });
+      }
+
+      function loadLibraryView() {
+        loadedViews.library = true;
+        allTracksCache = null; // 手动刷新时丢弃缓存重新拉取
+        loadStats();
+        loadTracks($('#library-search').value);
+      }
+
+      $('#btn-refresh-library').addEventListener('click', () => loadLibraryView());
+
+      $('#library-search').addEventListener('input', (e) => {
+        const val = e.target.value;
+        $('#library-search-clear').style.display = val ? 'block' : 'none';
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadTracks(val), 250);
+      });
+
+      $('#library-search-clear').addEventListener('click', () => {
+        $('#library-search').value = '';
+        $('#library-search-clear').style.display = 'none';
+        loadTracks('');
+      });
+
+      // ================= 2. 推荐逻辑 =================
+      // 接口返回的 camelot_relation 已是中文（如「相对大小调」），按关键词选徽章颜色
+      function relationBadge(text) {
+        const t = text || '未知';
+        const cls = t.includes('相对') ? 'badge-cyan' : (t.includes('相邻') ? 'badge-warn' : 'badge-green');
+        return { text: t, cls };
+      }
+
+      function formatSigned(val, suffix = '', digits = 1) {
+        if (val === null || val === undefined || isNaN(Number(val))) return '--';
+        const num = Number(val);
+        const sign = num > 0 ? '+' : '';
+        return `${sign}${num.toFixed(digits)}${suffix}`;
+      }
+
+      async function runRecommend(q, top = 5) {
+        const keyword = (q || '').trim();
+        if (!keyword) return;
+
+        showError('recommend-error', '');
+        setLoading('recommend-loading', true);
+        $('#recommend-result').innerHTML = '';
+
+        try {
+          const data = await apiFetch(`/api/recommend?song=${encodeURIComponent(keyword)}&top=${encodeURIComponent(top)}`);
+          renderRecommendResult(data);
+        } catch (err) {
+          showError('recommend-error', err.message);
+          $('#recommend-result').innerHTML = `<div class="empty-state card">无法获取推荐结果，请调整关键词后重试。</div>`;
+        } finally {
+          setLoading('recommend-loading', false);
+        }
+      }
+
+      function renderRecommendResult(data) {
+        const container = $('#recommend-result');
+        const seed = data && data.current;
+        const candidates = (data && Array.isArray(data.candidates)) ? data.candidates : [];
+
+        if (!seed) {
+          container.innerHTML = `<div class="empty-state card">未找到匹配的种子曲目。</div>`;
+          return;
+        }
+
+        const seedEst = seed.key_source !== 'tag' ? `<span class="badge badge-warn">估算</span>` : '';
+        const seedHtml = `
+          <div class="card seed-card">
+            <div class="seed-header">
+              <div>
+                <span class="badge badge-cyan" style="margin-bottom:6px;">当前种子曲目</span>
+                <h3 style="font-size:17px; word-break:break-word;">${escapeHtml(seed.file_name)}</h3>
+              </div>
+              <button class="btn btn-magenta btn-sm" id="btn-seed-to-arrange">以此曲编排 Set</button>
+            </div>
+            <div class="meta-pills">
+              <span class="meta-pill">BPM <strong>${seed.bpm !== undefined && seed.bpm !== null ? Number(seed.bpm).toFixed(1) : '--'}</strong></span>
+              <span class="meta-pill">调性 <strong>${escapeHtml(seed.key_text || '--')}</strong> ${seedEst}</span>
+              <span class="meta-pill">Camelot <strong style="color:var(--neon-cyan)">${escapeHtml(seed.camelot || '--')}</strong></span>
+              <span class="meta-pill">时长 <strong>${formatDuration(seed.duration_s)}</strong></span>
+              <div style="min-width:160px; flex:1; max-width:240px;">
+                ${renderEnergyBar(seed.energy)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        let candHtml = '';
+        if (!candidates.length) {
+          candHtml = `<div class="empty-state card">暂无合适的推荐候选曲目。</div>`;
+        } else {
+          candHtml = `<div class="candidate-list">` + candidates.map((c, idx) => {
+            const t = c.track || {};
+            const rel = relationBadge(c.camelot_relation);
+            const rawScore = Number(c.score ?? 0);
+            // 后端总分量纲：基础 100 + 调性加分最高 35，实际区间约 40~135，进度条按 135 封顶换算
+            const scorePct = Math.min(100, Math.max(0, rawScore / 135 * 100));
+            const scoreDisplay = rawScore.toFixed(1);
+            const tEst = t.key_source !== 'tag' ? `<span class="badge badge-warn">估算</span>` : '';
+
+            return `
+              <div class="candidate-card">
+                <div class="score-box">
+                  <div>
+                    <div class="score-num">${scoreDisplay}</div>
+                    <div class="score-label">匹配总分</div>
+                  </div>
+                  <div class="score-bar-track">
+                    <div class="score-bar-fill" style="width:${scorePct.toFixed(1)}%"></div>
+                  </div>
+                </div>
+                <div class="candidate-main">
+                  <div class="candidate-title">${escapeHtml(t.file_name || '--')}</div>
+                  <div class="candidate-diffs">
+                    <span class="badge ${rel.cls}">${escapeHtml(rel.text)}</span>
+                    <span class="badge badge-muted mono">BPM差 ${formatSigned(c.bpm_diff, '', 1)}</span>
+                    <span class="badge badge-muted mono">能量差 ${formatSigned(c.energy_diff, '', 3)}</span>
+                  </div>
+                  <div class="meta-pills">
+                    <span class="meta-pill">BPM <strong>${t.bpm !== undefined && t.bpm !== null ? Number(t.bpm).toFixed(1) : '--'}</strong></span>
+                    <span class="meta-pill">调性 <strong>${escapeHtml(t.key_text || '--')}</strong> ${tEst}</span>
+                    <span class="meta-pill">Camelot <strong>${escapeHtml(t.camelot || '--')}</strong></span>
+                    <span class="meta-pill">时长 <strong>${formatDuration(t.duration_s)}</strong></span>
+                    <div style="min-width:130px;">${renderEnergyBar(t.energy)}</div>
+                  </div>
+                </div>
+                <div>
+                  <button class="btn btn-sm btn-reseed" data-name="${escapeHtml(t.file_name || '')}">设为种子</button>
+                </div>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
+
+        container.innerHTML = seedHtml + candHtml;
+
+        // 从推荐种子一键跳转到编排
+        const btnToArrange = $('#btn-seed-to-arrange');
+        if (btnToArrange) {
+          btnToArrange.addEventListener('click', () => {
+            $('#arrange-start').value = seed.file_name || '';
+            switchView('arrange');
+          });
+        }
+
+        // 候选歌一键设为新种子
+        container.querySelectorAll('.btn-reseed').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const name = btn.dataset.name;
+            if (!name) return;
+            $('#recommend-query').value = name;
+            runRecommend(name, $('#recommend-top').value);
+          });
+        });
+      }
+
+      $('#recommend-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        runRecommend($('#recommend-query').value, $('#recommend-top').value);
+      });
+
+      // ================= 3. 编排逻辑 =================
+      const TEMPLATE_LABELS = {
+        warmup: '低开缓升 (warmup)',
+        ramp: '持续爬升 (ramp)',
+        peak: '高位稳顶 (peak)'
+      };
+
+      $('#arrange-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const start = $('#arrange-start').value.trim();
+        const minutes = Number($('#arrange-minutes').value);
+        const template = $('#arrange-template').value;
+        const saveAs = $('#arrange-save-as').value.trim();
+
+        if (!start) return;
+
+        const payload = { start, minutes, template };
+        if (saveAs) payload.save_as = saveAs;
+
+        showError('arrange-error', '');
+        setLoading('arrange-loading', true);
+        $('#arrange-result').innerHTML = '';
+        $('#btn-arrange-submit').disabled = true;
+
+        try {
+          const data = await apiFetch('/api/arrange', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          renderArrangeResult(data);
+          // 若保存了新歌单，标记歌单列表需要刷新
+          if (data && data.saved_playlist_id) {
+            loadedViews.playlists = false;
+          }
+        } catch (err) {
+          showError('arrange-error', err.message);
+          $('#arrange-result').innerHTML = `<div class="empty-state card">编排失败，请检查起点歌名或参数后重试。</div>`;
+        } finally {
+          setLoading('arrange-loading', false);
+          $('#btn-arrange-submit').disabled = false;
+        }
+      });
+
+      function renderArrangeResult(data) {
+        const container = $('#arrange-result');
+        if (!data) {
+          container.innerHTML = `<div class="empty-state card">未返回编排结果。</div>`;
+          return;
+        }
+
+        const completeBadge = data.complete === false
+          ? `<span class="badge badge-warn" style="font-size:13px; padding:4px 12px;">⚠️ 未排满</span>`
+          : `<span class="badge badge-green" style="font-size:13px; padding:4px 12px;">✓ 已排满</span>`;
+
+        const savedHtml = data.saved_playlist_id
+          ? `
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span class="badge badge-cyan" style="font-size:12px; padding:4px 10px;">✓ 已存为歌单</span>
+              <a class="btn btn-primary btn-sm" href="/api/playlists/${encodeURIComponent(data.saved_playlist_id)}/export" target="_blank" download>导出 M3U</a>
+            </div>
+          `
+          : '';
+
+        const summaryHtml = `
+          <div class="card arrange-summary">
+            <div class="arrange-metrics">
+              <div class="arrange-metric-item">
+                <div class="label">编排模板</div>
+                <div class="val" style="font-size:16px; color:var(--neon-cyan);">${escapeHtml(TEMPLATE_LABELS[data.template] || data.template || '--')}</div>
+              </div>
+              <div class="arrange-metric-item">
+                <div class="label">目标分钟 vs 实际分钟</div>
+                <div class="val">${data.target_minutes ?? '--'} <span style="color:var(--text-muted); font-size:14px;">/</span> <span style="color:var(--neon-magenta)">${formatNum(data.actual_minutes, 1)}</span> min</div>
+              </div>
+              <div class="arrange-metric-item">
+                <div class="label">编排曲数</div>
+                <div class="val">${data.track_count ?? (data.chain ? data.chain.length : 0)} 首</div>
+              </div>
+              <div>${completeBadge}</div>
+            </div>
+            ${savedHtml}
+          </div>
+        `;
+
+        const chain = Array.isArray(data.chain) ? data.chain : [];
+        if (!chain.length) {
+          container.innerHTML = summaryHtml + `<div class="empty-state card">歌单链为空。</div>`;
+          return;
+        }
+
+        const chainHtml = `<div class="chain-list">` + chain.map(step => {
+          const t = step.track || {};
+          const actualE = Number(t.energy);
+          // 起点歌的 target_energy 为 null，不能 Number(null)=0 误算成目标 0
+          const hasTarget = step.target_energy !== null && step.target_energy !== undefined;
+          const targetE = hasTarget ? Number(step.target_energy) : NaN;
+          const diffText = (!isNaN(actualE) && !isNaN(targetE))
+            ? formatSigned(actualE - targetE, '', 3)
+            : '--';
+
+          return `
+            <div class="chain-item">
+              <div class="chain-pos">${escapeHtml(step.position)}</div>
+              <div class="chain-card">
+                <div class="chain-card-top">
+                  <div class="track-name" style="font-size:15px;">${escapeHtml(t.file_name || '--')}</div>
+                  <div class="meta-pills">
+                    <span class="meta-pill">BPM <strong>${t.bpm !== undefined && t.bpm !== null ? Number(t.bpm).toFixed(1) : '--'}</strong></span>
+                    <span class="meta-pill">Camelot <strong style="color:var(--neon-cyan)">${escapeHtml(t.camelot || '--')}</strong></span>
+                    <span class="meta-pill">时长 <strong>${formatDuration(t.duration_s)}</strong></span>
+                  </div>
+                </div>
+                <div class="chain-energy-row">
+                  <span style="font-size:12px; color:var(--text-secondary); white-space:nowrap;">能量对比 (0~0.5)</span>
+                  ${renderEnergyBar(t.energy, hasTarget ? step.target_energy : null)}
+                  <span class="mono" style="font-size:12px; color:var(--text-secondary);">
+                    实际 <strong style="color:var(--text-primary)">${formatNum(t.energy, 3)}</strong>
+                    ${hasTarget ? `/ 目标 <strong style="color:var(--neon-amber)">${formatNum(step.target_energy, 3)}</strong> (差 ${diffText})` : '· 起点，无目标能量'}
+                  </span>
+                </div>
+                ${step.reason ? `<div class="chain-reason">${escapeHtml(step.reason)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+
+        container.innerHTML = summaryHtml + chainHtml;
+      }
+
+      // ================= 4. 歌单逻辑 =================
+      let activePlaylistId = null;
+
+      async function loadPlaylists() {
+        loadedViews.playlists = true;
+        showError('playlists-error', '');
+        setLoading('playlists-loading', true);
+        try {
+          const data = await apiFetch('/api/playlists');
+          const list = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+          renderPlaylists(list);
+        } catch (err) {
+          showError('playlists-error', err.message);
+          $('#playlist-list').innerHTML = '';
+        } finally {
+          setLoading('playlists-loading', false);
+        }
+      }
+
+      function renderPlaylists(list) {
+        const container = $('#playlist-list');
+        if (!list.length) {
+          container.innerHTML = `<div class="empty-state card">暂无已存歌单，可在「编排」中填写歌单名自动保存。</div>`;
+          return;
+        }
+
+        container.innerHTML = list.map(p => {
+          const isActive = String(p.id) === String(activePlaylistId);
+          return `
+            <div class="playlist-item ${isActive ? 'active' : ''}" data-id="${escapeHtml(p.id)}">
+              <div class="playlist-item-top">
+                <div class="playlist-name">${escapeHtml(p.name || '未命名歌单')}</div>
+                <span class="badge badge-cyan">${p.mode === 'arranged' ? '编排生成' : (p.mode === 'manual' ? '手动创建' : escapeHtml(p.mode || '--'))}</span>
+              </div>
+              <div class="playlist-meta">
+                <span>${p.track_count ?? p.item_count ?? 0} 首 · ${escapeHtml((p.created_at || '').replace('T', ' ').slice(0, 16))}</span>
+                <span style="display:flex; gap:6px;">
+                  <a class="btn btn-sm" href="/api/playlists/${encodeURIComponent(p.id)}/export" target="_blank" download onclick="event.stopPropagation()">导出 M3U</a>
+                  <button class="btn btn-sm btn-del-playlist" data-id="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name || '')}" style="color:#ff7875; border-color:rgba(255,77,79,.4)">删除</button>
+                </span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 删除歌单（后端 DELETE 接口现成，之前前端漏了按钮）
+        container.querySelectorAll('.btn-del-playlist').forEach(btn => {
+          btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const id = btn.dataset.id, name = btn.dataset.name;
+            if (!confirm(`确定删除歌单「${name}」吗？里面的曲目编排会一并删掉，歌曲本身不受影响。`)) return;
+            try {
+              await apiFetch(`/api/playlists/${encodeURIComponent(id)}`, { method: 'DELETE' });
+              if (String(activePlaylistId) === String(id)) {
+                activePlaylistId = null;
+                $('#playlist-detail').innerHTML = `<div class="empty-state">点击左侧歌单查看曲目顺序与详情。</div>`;
+              }
+              loadPlaylists();
+            } catch (err) { showError('playlists-error', err.message); }
+          });
+        });
+
+        container.querySelectorAll('.playlist-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const id = el.dataset.id;
+            activePlaylistId = id;
+            container.querySelectorAll('.playlist-item').forEach(item => {
+              item.classList.toggle('active', item.dataset.id === id);
+            });
+            loadPlaylistDetail(id);
+          });
+        });
+      }
+
+      async function loadPlaylistDetail(id) {
+        const detailEl = $('#playlist-detail');
+        showError('playlists-error', '');
+        detailEl.innerHTML = `
+          <div class="loading-box">
+            <div class="spinner"></div>
+            <span>正在加载歌单详情...</span>
+          </div>
+        `;
+        try {
+          const data = await apiFetch(`/api/playlists/${encodeURIComponent(id)}`);
+          const items = Array.isArray(data.items) ? data.items : [];
+
+          const headerHtml = `
+            <div class="section-header" style="margin-bottom:14px;">
+              <div>
+                <h3 style="font-size:17px; margin-bottom:4px;">${escapeHtml(data.name || '歌单详情')}</h3>
+                <div class="stat-sub">模式：${data.mode === 'arranged' ? '编排生成' : (data.mode === 'manual' ? '手动创建' : escapeHtml(data.mode || '--'))} · 创建时间：${escapeHtml((data.created_at || '').replace('T', ' ').slice(0, 19))} · 共 ${items.length} 首</div>
+              </div>
+              <a class="btn btn-primary btn-sm" href="/api/playlists/${encodeURIComponent(data.id)}/export" target="_blank" download>导出 M3U 文件</a>
+            </div>
+          `;
+
+          if (!items.length) {
+            detailEl.innerHTML = headerHtml + `<div class="empty-state">该歌单暂无曲目。</div>`;
+            return;
+          }
+
+          const rowsHtml = items.map(it => `
+            <tr>
+              <td class="mono">${escapeHtml(it.position)}</td>
+              <td class="track-name">${escapeHtml(it.file_name || '--')}</td>
+              <td class="mono">${it.bpm !== undefined && it.bpm !== null ? Number(it.bpm).toFixed(1) : '--'}</td>
+              <td>${escapeHtml(it.key_text || '--')}</td>
+              <td><span class="badge badge-cyan mono">${escapeHtml(it.camelot || '--')}</span></td>
+              <td class="mono">${formatDuration(it.duration_s)}</td>
+              <td><button class="btn btn-sm btn-remove-item" data-track="${escapeHtml(it.id)}" style="color:#ff7875; border-color:rgba(255,77,79,.4)">移除</button></td>
+            </tr>
+          `).join('');
+
+          detailEl.innerHTML = headerHtml + `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>歌名</th>
+                    <th>BPM</th>
+                    <th>调性</th>
+                    <th>Camelot</th>
+                    <th>时长</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          `;
+
+          // 从歌单移除单曲（歌曲本身不删，只移出本歌单）
+          detailEl.querySelectorAll('.btn-remove-item').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              try {
+                await apiFetch(`/api/playlists/${encodeURIComponent(data.id)}/items/${encodeURIComponent(btn.dataset.track)}`, { method: 'DELETE' });
+                loadPlaylistDetail(data.id);
+                loadPlaylists();
+              } catch (err) { showError('playlists-error', err.message); }
+            });
+          });
+        } catch (err) {
+          showError('playlists-error', err.message);
+          detailEl.innerHTML = `<div class="empty-state">加载歌单详情失败。</div>`;
+        }
+      }
+
+      $('#btn-refresh-playlists').addEventListener('click', () => loadPlaylists());
+
+      // ================= 5. 体检逻辑 =================
+      async function loadLibraryCheck() {
+        loadedViews.check = true;
+        showError('check-error', '');
+        setLoading('check-loading', true);
+        $('#check-result').innerHTML = '';
+
+        try {
+          const data = await apiFetch('/api/library/check');
+          renderCheckResult(data);
+        } catch (err) {
+          showError('check-error', err.message);
+        } finally {
+          setLoading('check-loading', false);
+        }
+      }
+
+      function renderCheckResult(data) {
+        const container = $('#check-result');
+        const s = (data && data.summary) || {};
+
+        const summaryItems = [
+          { key: 'estimate_key_count', label: '估算调性数' },
+          { key: 'estimate_bpm_count', label: '估算 BPM 数' },
+          { key: 'bpm_suspect_count', label: 'BPM 嫌疑数' },
+          { key: 'duplicate_suspect_groups', label: '疑似重复组' },
+          { key: 'no_camelot_count', label: '缺失 Camelot' },
+          { key: 'no_path_count', label: '缺失路径' },
+          { key: 'dispute_count', label: '已知争议数' }
+        ];
+
+        const cardsHtml = `
+          <div class="check-grid">
+            <div class="check-card">
+              <div class="stat-label">体检总曲数</div>
+              <div class="check-num" style="color:var(--neon-cyan);">${data.total ?? '--'}</div>
+              <span class="badge badge-cyan">全库扫描</span>
+            </div>
+            ${summaryItems.map(item => {
+              const val = Number(s[item.key] ?? 0);
+              const isOk = val === 0;
+              return `
+                <div class="check-card ${isOk ? 'status-ok' : 'status-warn'}">
+                  <div class="stat-label">${item.label}</div>
+                  <div class="check-num">${isNaN(val) ? '--' : val}</div>
+                  ${isOk ? '<span class="badge badge-green">正常</span>' : '<span class="badge badge-warn">需关注</span>'}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        // BPM 嫌疑名单
+        const suspects = Array.isArray(data.bpm_suspects) ? data.bpm_suspects : [];
+        let suspectsHtml = '';
+        if (!suspects.length) {
+          suspectsHtml = `<div class="alert alert-success">✓ 未发现 BPM 嫌疑曲目，全部正常。</div>`;
+        } else {
+          suspectsHtml = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>歌名</th>
+                    <th>当前 BPM</th>
+                    <th>BPM 来源</th>
+                    <th>嫌疑原因</th>
+                    <th>建议 BPM</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${suspects.map(sp => `
+                    <tr>
+                      <td class="track-name">${escapeHtml(sp.file_name || '--')}</td>
+                      <td class="mono">${sp.bpm !== undefined && sp.bpm !== null ? Number(sp.bpm).toFixed(1) : '--'}</td>
+                      <td><span class="badge badge-muted">${escapeHtml(sp.bpm_source || '--')}</span></td>
+                      <td style="color:var(--neon-amber);">${escapeHtml(sp.suspect || '--')}</td>
+                      <td class="mono" style="color:var(--neon-green); font-weight:700;">${sp.suggested_bpm !== undefined && sp.suggested_bpm !== null ? Number(sp.suggested_bpm).toFixed(1) : '--'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        // 已知争议清单
+        const disputes = Array.isArray(data.known_disputes) ? data.known_disputes : [];
+        let disputesHtml = '';
+        if (!disputes.length) {
+          disputesHtml = `<div class="alert alert-success">✓ 未发现已知争议曲目，全部正常。</div>`;
+        } else {
+          disputesHtml = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>歌名</th>
+                    <th>争议类型</th>
+                    <th>详细说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${disputes.map(dp => `
+                    <tr>
+                      <td class="track-name">${escapeHtml(dp.file_name || '--')}</td>
+                      <td><span class="badge badge-red">${escapeHtml(dp.issue || '--')}</span></td>
+                      <td style="color:var(--text-secondary);">${escapeHtml(dp.detail || '--')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        // 估算调性名单（体检接口 estimate_key_tracks：这些歌的调性是音频估算的，可靠性低，优先人工核）
+        const estTracks = Array.isArray(data.estimate_key_tracks) ? data.estimate_key_tracks : [];
+        const estHtml = !estTracks.length
+          ? `<div class="alert alert-success">✓ 没有估算调性的曲目，全部来自标签。</div>`
+          : `<div class="table-wrap"><table><thead><tr><th>歌名</th><th>当前估算调性</th></tr></thead><tbody>
+             ${estTracks.map(x => `<tr><td class="track-name">${escapeHtml(x.file_name || '--')}</td><td>${escapeHtml(x.key_text || '--')} <span class="badge badge-warn">估算</span></td></tr>`).join('')}
+             </tbody></table></div>`;
+
+        container.innerHTML = `
+          ${cardsHtml}
+          <div class="check-section">
+            <h3 class="sub-title">估算调性名单 (${estTracks.length})</h3>
+            ${estHtml}
+          </div>
+          <div class="check-section">
+            <h3 class="sub-title">BPM 嫌疑名单 (${suspects.length})</h3>
+            ${suspectsHtml}
+          </div>
+          <div class="check-section">
+            <h3 class="sub-title">已知争议清单 (${disputes.length})</h3>
+            ${disputesHtml}
+          </div>
+        `;
+      }
+
+      $('#btn-refresh-check').addEventListener('click', () => loadLibraryCheck());
+
+      // ================= 初始化 =================
+      loadLibraryView();
+    })();
+  </script>
+</body>
+</html>
